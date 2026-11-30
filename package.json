@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@defra/lis-hubs-infra-registry": "^0.15.0",
-    "@defra/lis-infra-eslint-config": "^0.19.0",
+    "@defra/lis-infra-eslint-config": "^0.19.2",
     "@types/node": "^26.6.6",
     "@vitest/coverage-istanbul": "^5.1.1",
     "audit-ci": "^7.1.0",
