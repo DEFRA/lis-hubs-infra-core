@@ -23,6 +23,6 @@ jobs:
     environment: release
     steps:
       - name: Publish npm package
-        uses: DEFRA/lis-github-actions/actions/publish-npm@568bc8c037025893b120e3f5b5343f0d2cb4e217 # v0.11.1
+        uses: DEFRA/lis-github-actions/actions/publish-npm@fca81348e13c285dfb138b18bed8a65446a56e67 # v0.11.6
         with:
           version: ${{ github.ref_name }}
