@@ -1,9 +1,9 @@
 /**
  * Resolves the base URL for a service, depending on where this process is
- * running. On `docker_compose`, this reaches the service via the host
- * machine's network stack (host.docker.internal), so it only works if the
- * service's port is published to the host - which every service in this
- * project's compose files is.
+ * running. On `docker_compose`, this reaches the service container directly
+ * by its compose service name, so it only works if the service listens on the
+ * same port inside its container as it publishes to the host - which every
+ * hub, spoke and be4fe in this project's compose files does.
  *
  * @param {string} environment 'local' | 'docker_compose' | 'dev' | 'test' | 'ext-test' | 'perf-test' | 'prod'
  * @param {string} serviceName the service's repo name, e.g. 'lis-apps-cattle-home'
@@ -18,7 +18,7 @@ export const getServiceBaseUrl = (environment, serviceName, localPort) => {
       base = `http://localhost:${requireLocalPort(localPort, environment)}`
       break
     case 'docker_compose':
-      base = `http://host.docker.internal:${requireLocalPort(localPort, environment)}`
+      base = `http://${serviceName}:${requireLocalPort(localPort, environment)}`
       break
     case 'dev':
     case 'test':

@@ -185,12 +185,14 @@ describe('Spoke', () => {
       )
     })
 
+    const composeServiceName = 'lis-apps-cattle-home'
+
     test.each([
       // Local proxying intentionally uses HTTP because the services run locally.
       ['local', 'http://localhost:3222'],
-      // docker_compose reaches every service via the host's published ports -
-      // there's no reliable compose service-name discovery to lean on instead.
-      ['docker_compose', 'http://host.docker.internal:3222'],
+      // docker_compose reaches every service container directly by its compose
+      // service name, on the port it also publishes to the host.
+      ['docker_compose', `http://${composeServiceName}:3222`],
       ['test', 'https://lis-apps-cattle-home.test.cdp-int.defra.cloud'],
       ['prod', 'https://lis-apps-cattle-home.prod.cdp-int.defra.cloud']
     ])('it targets the %s spoke', async (environment, expectedBaseUri) => {
