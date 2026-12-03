@@ -16,7 +16,7 @@ describe('getServiceBaseUrl()', () => {
     expect(baseUrl.href).toBe('http://localhost:3221/')
   })
 
-  test('resolves to host.docker.internal with the given port for docker_compose', () => {
+  test('resolves to the compose service name with the given port for docker_compose', () => {
     // Arrange
     const environment = 'docker_compose'
     const serviceName = 'lis-apps-cattle-home'
@@ -26,7 +26,7 @@ describe('getServiceBaseUrl()', () => {
     const baseUrl = getServiceBaseUrl(environment, serviceName, localPort)
 
     // Assert
-    expect(baseUrl.href).toBe('http://host.docker.internal:3221/')
+    expect(baseUrl.href).toBe(`http://${serviceName}:3221/`)
   })
 
   test.each([
