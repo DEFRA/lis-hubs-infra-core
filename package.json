@@ -41,7 +41,7 @@
     "pino-pretty": "13.2.0"
   },
   "devDependencies": {
-    "@defra/lis-hubs-infra-registry": "^0.15.9",
+    "@defra/lis-hubs-infra-registry": "^0.17.0",
     "@defra/lis-infra-eslint-config": "^0.19.9",
     "@types/node": "^26.6.6",
     "@vitest/coverage-istanbul": "^5.1.1",
@@ -52,6 +52,6 @@
     "vitest": "^5.1.0"
   },
   "peerDependencies": {
-    "@defra/lis-hubs-infra-registry": ">=0.13.0 <1.0.0"
+    "@defra/lis-hubs-infra-registry": ">=0.17.0 <1.0.0"
   }
 }
