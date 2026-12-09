@@ -22,6 +22,7 @@ const mocks = {
 function createSpoke(options = {}) {
   return new Spoke({
     moduleName: 'cattle-home',
+    serviceName: 'lis-apps-cattle-home',
     mounts: ['/holdings/{cph*3}/cattle', '/animals/cattle'],
     port: 3222,
     environment: 'local',
@@ -77,6 +78,43 @@ describe('Spoke', () => {
       '/animals/cattle'
     ])
   })
+
+  test('takes its host, token audience and circuit breaker name from serviceName', async () => {
+    // Arrange
+    const spoke = createSpoke({
+      serviceName: 'livestock-reports',
+      environment: 'dev'
+    })
+
+    // Act
+    const mapped = await spoke.mapUri(createRequest({ path: '' }))
+
+    // Assert
+    expect(spoke.serviceName).toBe('livestock-reports')
+    expect(new URL(mapped.uri).host).toBe(
+      'livestock-reports.dev.cdp-int.defra.cloud'
+    )
+    expect(mocks.getServiceToken).toHaveBeenCalledWith('livestock-reports')
+    expect(mocks.CircuitBreaker).toHaveBeenCalledWith({
+      name: 'livestock-reports'
+    })
+  })
+
+  test.each([[undefined], ['']])(
+    'throws when serviceName is missing or empty (%j)',
+    (serviceName) => {
+      // Act
+      let error
+      try {
+        createSpoke({ serviceName })
+      } catch (e) {
+        error = e
+      }
+
+      // Assert
+      expect(error.message).toBe('Spoke cattle-home has no serviceName')
+    }
+  )
 
   test.each([[[]], [undefined]])(
     'it rejects a module whose mounts are %j',

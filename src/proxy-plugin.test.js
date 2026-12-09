@@ -29,6 +29,7 @@ describe('createProxyPlugin()', () => {
     mocks.getModulesForHub.mockReturnValue([
       {
         id: 'cattle-home',
+        serviceName: 'lis-apps-cattle-home',
         path: '/holdings/{cph*3}/cattle',
         mounts: {
           holding: '/holdings/{cph*3}/cattle',
@@ -111,6 +112,7 @@ describe('createProxyPlugin()', () => {
     expect(mocks.Spoke).toHaveBeenCalledTimes(1)
     expect(mocks.Spoke).toHaveBeenCalledWith({
       moduleName: 'cattle-home',
+      serviceName: 'lis-apps-cattle-home',
       mounts: ['/holdings/{cph*3}/cattle', '/animals/cattle'],
       port: 3222,
       environment: 'local',
@@ -133,6 +135,7 @@ describe('createProxyPlugin()', () => {
     // Assert
     expect(mocks.Spoke).toHaveBeenCalledWith({
       moduleName: 'cattle-home',
+      serviceName: 'lis-apps-cattle-home',
       mounts: ['/holdings/{cph*3}/cattle', '/animals/cattle'],
       port: 3222,
       environment: 'prod',
@@ -149,6 +152,44 @@ describe('createProxyPlugin()', () => {
     // Assert
     expect(mocks.Spoke).toHaveBeenCalledWith(
       expect.objectContaining({ gtmId: 'GTM-ABC1234' })
+    )
+  })
+
+  test("passes each module's serviceName to its Spoke", () => {
+    // Arrange
+    mocks.getModulesForHub.mockReturnValue([
+      {
+        id: 'cattle-home',
+        serviceName: 'lis-apps-cattle-home',
+        mounts: { holding: '/holdings/{cph*3}/cattle' },
+        port: 3222
+      },
+      {
+        id: 'reports',
+        serviceName: 'livestock-reports',
+        mounts: { home: '/reports' },
+        port: 3333
+      }
+    ])
+
+    // Act
+    createProxyPlugin(createOptions())
+
+    // Assert
+    expect(mocks.Spoke).toHaveBeenCalledTimes(2)
+    expect(mocks.Spoke).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        moduleName: 'cattle-home',
+        serviceName: 'lis-apps-cattle-home'
+      })
+    )
+    expect(mocks.Spoke).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        moduleName: 'reports',
+        serviceName: 'livestock-reports'
+      })
     )
   })
 

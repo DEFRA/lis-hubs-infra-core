@@ -248,6 +248,10 @@ The package reads these, falling back to them when the consumer doesn't set the 
 
 On CDP the platform sets these. In lis-dev, the compose files set them.
 
+## Building a spoke
+
+A working spoke that uses this package is in [lis-dev](https://github.com/DEFRA/lis-dev) at `templates/unicorn-home`; its README lists each shared pattern with the file that shows it. Create a new spoke from it with `.bin/new-spoke` in lis-dev.
+
 ## Prerequisites
 
 - Node.js 24 (see `.nvmrc`, use `nvm use`)

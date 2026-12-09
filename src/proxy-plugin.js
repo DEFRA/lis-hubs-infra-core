@@ -38,9 +38,10 @@ export function createProxyPlugin({
   // One route per mount; hapi matches by specificity, so a verb spoke under
   // a species home wins without any ordering here.
   const spokes = getModulesForHub(hubId).map(
-    ({ id: moduleName, mounts, port }) =>
+    ({ id: moduleName, serviceName, mounts, port }) =>
       new Spoke({
         moduleName,
+        serviceName,
         mounts: Object.values(mounts),
         port,
         environment,
