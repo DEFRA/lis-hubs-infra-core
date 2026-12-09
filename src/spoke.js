@@ -74,6 +74,7 @@ export class Spoke {
   /**
    * @param {object} options
    * @param {string} options.moduleName - the module id from the registry
+   * @param {string} options.serviceName - the spoke's CDP service name from the registry: its host, the audience of its service token and the name of its circuit breaker
    * @param {string[]} options.mounts - the mount patterns the hub serves the spoke at
    * @param {number} options.port - the spoke's port, used for local environments only
    * @param {string} options.environment
@@ -84,6 +85,7 @@ export class Spoke {
    */
   constructor({
     moduleName,
+    serviceName,
     mounts,
     port,
     environment,
@@ -95,7 +97,10 @@ export class Spoke {
     if (!Array.isArray(mounts) || mounts.length === 0) {
       throw new Error(`Spoke ${moduleName} has no mounts`)
     }
-    this.#serviceName = `lis-apps-${moduleName}`
+    if (typeof serviceName !== 'string' || serviceName === '') {
+      throw new Error(`Spoke ${moduleName} has no serviceName`)
+    }
+    this.#serviceName = serviceName
     this.#mounts = mounts
     this.#baseUri = getServiceBaseUrl(
       environment,

@@ -13,6 +13,7 @@ const mocks = {
 function createSpoke() {
   return new Spoke({
     moduleName: 'cattle-home',
+    serviceName: 'lis-apps-cattle-home',
     mounts: ['/holdings/{cph*3}/cattle'],
     port: 3222,
     environment: 'local',
