@@ -23,7 +23,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage --coverage.provider=istanbul --coverage.reporter=text --coverage.reporter=lcov --coverage.include=\"src/**/*.js\"",
+    "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.reporter=text --coverage.reporter=lcov --coverage.include=\"src/**/*.js\"",
     "prepare": "if [ \"$npm_command\" = \"install\" ] && [ -z \"$CI\" ] && command -v husky >/dev/null 2>&1; then husky; fi",
     "security-audit": "audit-ci",
     "git:pre-commit-hook": "npm run security-audit && npm run format:check && npm run lint"
@@ -44,7 +44,7 @@
     "@defra/lis-hubs-infra-registry": "^0.17.0",
     "@defra/lis-infra-eslint-config": "^0.19.9",
     "@types/node": "^26.6.12",
-    "@vitest/coverage-istanbul": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "audit-ci": "^7.1.1",
     "eslint": "^10.16.0",
     "husky": "^9.1.7",
