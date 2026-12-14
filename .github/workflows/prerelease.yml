@@ -22,7 +22,7 @@ jobs:
     steps:
       - name: Calculate version
         id: version
-        uses: DEFRA/lis-github-actions/actions/version@67aae72286d76570cab8dda7ce0f4d5af5bff3ba # v0.12.0
+        uses: DEFRA/lis-github-actions/actions/version@b93e1be10e89fa6d73eedf1c665821733844a35d # v0.13.0
         with:
           ref: ${{ github.sha }}
           branch: ${{ github.ref_name }}
@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Build, test and pack
-        uses: DEFRA/lis-github-actions/actions/build-test-node@67aae72286d76570cab8dda7ce0f4d5af5bff3ba # v0.12.0
+        uses: DEFRA/lis-github-actions/actions/build-test-node@b93e1be10e89fa6d73eedf1c665821733844a35d # v0.13.0
         with:
           version: ${{ needs.get-version.outputs.version }}
           ref: ${{ github.sha }}
@@ -51,7 +51,7 @@ jobs:
     steps:
       - name: Run Sonar analysis
         id: sonar
-        uses: DEFRA/lis-github-actions/actions/sonar-node@67aae72286d76570cab8dda7ce0f4d5af5bff3ba # v0.12.0
+        uses: DEFRA/lis-github-actions/actions/sonar-node@b93e1be10e89fa6d73eedf1c665821733844a35d # v0.13.0
         with:
           version: ${{ needs.get-version.outputs.version }}
           ref: ${{ github.sha }}
@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Create tag
-        uses: DEFRA/lis-github-actions/actions/tag@67aae72286d76570cab8dda7ce0f4d5af5bff3ba # v0.12.0
+        uses: DEFRA/lis-github-actions/actions/tag@b93e1be10e89fa6d73eedf1c665821733844a35d # v0.13.0
         with:
           version: ${{ needs.get-version.outputs.version }}
           ref: ${{ github.sha }}
