@@ -69,6 +69,9 @@ await server.register(requestContext.plugin)
 requestContext.getHeaders() // { 'x-cdp-request-id': '...' }, for your own outbound calls
 ```
 
+`requestContext.get('user_token')`: the signed-in user's hub token. `@defra/lis-hubs-infra-access` stores it once the request has authenticated; it is not
+part of `getHeaders()`: only the submission client sends it.
+
 ### Calling other LIS services
 
 Use `createServiceClient` to call another LIS service (for example a spoke's be4fe). It:
@@ -159,6 +162,10 @@ client's error as its `cause`; any other failure is thrown as the service client
 CPH that is not three parts, or an id that is empty, `.`, `..` or (for a submission) `start`, is
 thrown as not found without calling the be4fe, since such a path would resolve to another
 endpoint.
+
+Each submission function sends the user's hub token from the request context in
+`x-lis-jwt-assertion`, so the be4fe can tell users apart. The plain verbs do not send it; pass it
+yourself in `headers` for a be4fe endpoint that needs it.
 
 ### Hub proxy
 

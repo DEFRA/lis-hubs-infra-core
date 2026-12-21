@@ -206,6 +206,39 @@ describe('request verbs', () => {
       'override-id'
     )
   })
+
+  test("it passes a caller's x-lis-jwt-assertion header through", async () => {
+    // Arrange
+    const client = createClient()
+    vi.spyOn(Wreck, 'request').mockResolvedValue({ statusCode: 200 })
+    vi.spyOn(Wreck, 'read').mockResolvedValue({})
+
+    // Act
+    await client.get('api/cattle/UK123', {
+      headers: { 'x-lis-jwt-assertion': 'hub.jwt.token' }
+    })
+
+    // Assert
+    expect(Wreck.request.mock.calls[0][2].headers['x-lis-jwt-assertion']).toBe(
+      'hub.jwt.token'
+    )
+  })
+
+  test('it does not send the user token from the request context', async () => {
+    // Arrange
+    vi.mocked(requestContext.get).mockReturnValue('hub.jwt.token')
+    const client = createClient()
+    vi.spyOn(Wreck, 'request').mockResolvedValue({ statusCode: 200 })
+    vi.spyOn(Wreck, 'read').mockResolvedValue({})
+
+    // Act
+    await client.get('api/cattle/UK123')
+
+    // Assert
+    expect(Wreck.request.mock.calls[0][2].headers).not.toHaveProperty(
+      'x-lis-jwt-assertion'
+    )
+  })
 })
 
 describe('configured timeout with an upstream server', () => {

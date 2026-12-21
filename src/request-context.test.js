@@ -351,5 +351,21 @@ describe('requestContext', () => {
       // Assert
       expect(result).toEqual({})
     })
+
+    test('getHeaders() does not include the user token', () => {
+      // Arrange
+      mocks.getStore.mockReturnValue(
+        new Map([
+          ['correlation_id', 'cdp-1'],
+          ['user_token', 'hub.jwt.token']
+        ])
+      )
+
+      // Act
+      const result = getHeaders()
+
+      // Assert
+      expect(result).toEqual({ 'x-cdp-request-id': 'cdp-1' })
+    })
   })
 })

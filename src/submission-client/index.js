@@ -1,6 +1,8 @@
 import Boom from '@hapi/boom'
 
+import * as requestContext from '../request-context.js'
 import { createServiceClient } from '../service-client/index.js'
+import { JWT_ASSERTION_HEADER } from '../spoke.js'
 
 /** @import { ServiceCall, ServiceClientOptions } from '../service-client/index.js' */
 
@@ -87,6 +89,8 @@ const CPH_PARTS = 3
 const RELATIVE_SEGMENTS = new Set(['.', '..'])
 // The segment after a holding that starts its submission
 const START = 'start'
+// The request-context key the signed-in user's hub token is kept under
+const USER_TOKEN = 'user_token'
 
 /**
  * @param {unknown} value - one part of a path
@@ -164,6 +168,30 @@ async function notFoundAsBoom(call) {
 }
 
 /**
+ * The arguments for a call to the BE4FE, sending the signed-in user's hub
+ * token from the request context, when it holds one, so the BE4FE can tell
+ * users apart. Read on each call. With no token the call is made as given.
+ * @param {string} path
+ * @param {object} [options] - as a service client verb takes them
+ * @returns {[string] | [string, object]}
+ */
+function withUserToken(path, options) {
+  const token = requestContext.get(USER_TOKEN)
+
+  if (!token) {
+    return options === undefined ? [path] : [path, options]
+  }
+
+  return [
+    path,
+    {
+      ...options,
+      headers: { ...options?.headers, [JWT_ASSERTION_HEADER]: token }
+    }
+  ]
+}
+
+/**
  * @param {object} payload - a submission as the BE4FE answers it
  * @returns {Submission}
  */
@@ -195,6 +223,9 @@ function toSubmission(payload) {
  *
  * The functions do not depend on `this`, so they can be passed around
  * freely.
+ *
+ * Each submission function sends the signed-in user's hub token from the
+ * request context in x-lis-jwt-assertion; the plain verbs do not.
  * @param {ServiceClientOptions} options - as createServiceClient takes them
  * @returns {SubmissionClient}
  */
@@ -204,7 +235,7 @@ export function createSubmissionClient(options) {
   /** @type {SubmissionClient['removeAnimal']} */
   async function removeAnimal(key) {
     try {
-      await notFoundAsBoom(service.delete(animalPath(key)))
+      await notFoundAsBoom(service.delete(...withUserToken(animalPath(key))))
     } catch (error) {
       if (!Boom.isBoom(error, NOT_FOUND)) {
         throw error
@@ -217,24 +248,30 @@ export function createSubmissionClient(options) {
 
     async startSubmission({ cph }) {
       const { payload } = await notFoundAsBoom(
-        service.get(`${holdingPath(cph)}/${START}`)
+        service.get(...withUserToken(`${holdingPath(cph)}/${START}`))
       )
 
       return toSubmission(payload)
     },
 
     async getSubmission(key) {
-      const { payload } = await notFoundAsBoom(service.get(submissionPath(key)))
+      const { payload } = await notFoundAsBoom(
+        service.get(...withUserToken(submissionPath(key)))
+      )
 
       return toSubmission(payload)
     },
 
     async submit(key) {
-      await notFoundAsBoom(service.post(submissionPath(key), {}))
+      await notFoundAsBoom(
+        service.post(...withUserToken(submissionPath(key), {}))
+      )
     },
 
     async getAnimal(key) {
-      const { payload } = await notFoundAsBoom(service.get(animalPath(key)))
+      const { payload } = await notFoundAsBoom(
+        service.get(...withUserToken(animalPath(key)))
+      )
 
       return {
         animalId: payload['animal-id'],
@@ -252,9 +289,11 @@ export function createSubmissionClient(options) {
       data
     }) {
       await notFoundAsBoom(
-        service.post(animalPath({ cph, submissionId, animalId }), {
-          payload: { status, data }
-        })
+        service.post(
+          ...withUserToken(animalPath({ cph, submissionId, animalId }), {
+            payload: { status, data }
+          })
+        )
       )
 
       // One after the other: the BE4FE turns away a second write to a
