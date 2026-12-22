@@ -28,15 +28,6 @@ const service = {
 
 describe('createSubmissionClient() and the user token', () => {
   const TOKEN = 'hub.jwt.token'
-  const withToken = { headers: { 'x-lis-jwt-assertion': TOKEN } }
-  const submissionKey = { cph: '12/345/6789', submissionId: '7ZK-M3Q-A9D' }
-  const animalKey = { ...submissionKey, animalId: 'UK123456301550' }
-  const submissionPayload = {
-    payload: { 'submission-id': '7ZK-M3Q-A9D', status: 'DRAFT' }
-  }
-  const animalPayload = {
-    payload: { 'animal-id': 'UK123456301550', status: 'DRAFT' }
-  }
 
   beforeEach(() => {
     mocks.createServiceClient.mockReturnValue(service)
@@ -46,208 +37,76 @@ describe('createSubmissionClient() and the user token', () => {
     vi.resetAllMocks()
   })
 
-  test('startSubmission() sends the user token', async () => {
+  test('it gives its service client the user token as a default header', () => {
     // Arrange
     mocks.get.mockReturnValue(TOKEN)
-    service.get.mockResolvedValueOnce(submissionPayload)
 
     // Act
-    await createSubmissionClient(options).startSubmission({
-      cph: '12/345/6789'
-    })
+    createSubmissionClient(options)
+    const { defaultHeaders } = mocks.createServiceClient.mock.calls[0][0]
 
     // Assert
-    expect(service.get).toHaveBeenCalledWith(
-      'submission/12/345/6789/start',
-      withToken
-    )
+    expect(defaultHeaders()).toEqual({ 'x-lis-jwt-assertion': TOKEN })
+    expect(mocks.get).toHaveBeenCalledWith('user_token')
   })
 
-  test('getSubmission() sends the user token', async () => {
+  test('it sends no user token header when the request has none', () => {
+    // Arrange
+    mocks.get.mockReturnValue(undefined)
+
+    // Act
+    createSubmissionClient(options)
+    const { defaultHeaders } = mocks.createServiceClient.mock.calls[0][0]
+
+    // Assert
+    expect(defaultHeaders()).toEqual({})
+  })
+
+  test('it reads the user token on each call, not when the client is built', () => {
+    // Arrange
+    createSubmissionClient(options)
+    const { defaultHeaders } = mocks.createServiceClient.mock.calls[0][0]
+
+    // Act
+    mocks.get.mockReturnValue('first.token')
+    const first = defaultHeaders()
+    mocks.get.mockReturnValue('second.token')
+    const second = defaultHeaders()
+
+    // Assert
+    expect(first).toEqual({ 'x-lis-jwt-assertion': 'first.token' })
+    expect(second).toEqual({ 'x-lis-jwt-assertion': 'second.token' })
+  })
+
+  test('it keeps default headers it is given as an object', () => {
     // Arrange
     mocks.get.mockReturnValue(TOKEN)
-    service.get.mockResolvedValueOnce(submissionPayload)
 
     // Act
-    await createSubmissionClient(options).getSubmission(submissionKey)
+    createSubmissionClient({ ...options, defaultHeaders: { 'x-other': 'a' } })
+    const { defaultHeaders } = mocks.createServiceClient.mock.calls[0][0]
 
     // Assert
-    expect(service.get).toHaveBeenCalledWith(
-      'submission/12/345/6789/7ZK-M3Q-A9D',
-      withToken
-    )
-  })
-
-  test('submit() sends the user token', async () => {
-    // Arrange
-    mocks.get.mockReturnValue(TOKEN)
-    service.post.mockResolvedValueOnce({ payload: {} })
-
-    // Act
-    await createSubmissionClient(options).submit(submissionKey)
-
-    // Assert
-    expect(service.post).toHaveBeenCalledWith(
-      'submission/12/345/6789/7ZK-M3Q-A9D',
-      withToken
-    )
-  })
-
-  test('getAnimal() sends the user token', async () => {
-    // Arrange
-    mocks.get.mockReturnValue(TOKEN)
-    service.get.mockResolvedValueOnce(animalPayload)
-
-    // Act
-    await createSubmissionClient(options).getAnimal(animalKey)
-
-    // Assert
-    expect(service.get).toHaveBeenCalledWith(
-      'submission/12/345/6789/7ZK-M3Q-A9D/UK123456301550',
-      withToken
-    )
-  })
-
-  test('saveAnimal() sends the user token', async () => {
-    // Arrange
-    mocks.get.mockReturnValue(TOKEN)
-    service.post.mockResolvedValueOnce({ payload: {} })
-
-    // Act
-    await createSubmissionClient(options).saveAnimal({
-      ...animalKey,
-      status: 'DRAFT',
-      data: []
-    })
-
-    // Assert
-    expect(service.post).toHaveBeenCalledWith(
-      'submission/12/345/6789/7ZK-M3Q-A9D/UK123456301550',
-      { payload: { status: 'DRAFT', data: [] }, ...withToken }
-    )
-  })
-
-  test('saveAnimal() sends the user token when taking the animal out from under its old id', async () => {
-    // Arrange
-    mocks.get.mockReturnValue(TOKEN)
-    service.post.mockResolvedValueOnce({ payload: {} })
-    service.delete.mockResolvedValueOnce({ payload: {} })
-
-    // Act
-    await createSubmissionClient(options).saveAnimal({
-      ...animalKey,
-      animalId: 'UK123456301551',
-      previousAnimalId: 'UK123456301550',
-      status: 'DRAFT',
-      data: []
-    })
-
-    // Assert
-    expect(service.delete).toHaveBeenCalledWith(
-      'submission/12/345/6789/7ZK-M3Q-A9D/UK123456301550',
-      withToken
-    )
-  })
-
-  test('removeAnimal() sends the user token', async () => {
-    // Arrange
-    mocks.get.mockReturnValue(TOKEN)
-    service.delete.mockResolvedValueOnce({ payload: {} })
-
-    // Act
-    await createSubmissionClient(options).removeAnimal(animalKey)
-
-    // Assert
-    expect(service.delete).toHaveBeenCalledWith(
-      'submission/12/345/6789/7ZK-M3Q-A9D/UK123456301550',
-      withToken
-    )
-  })
-
-  test('its functions send no user token header when the request has none', async () => {
-    // Arrange
-    mocks.get.mockReturnValue(null)
-    service.get
-      .mockResolvedValueOnce(submissionPayload)
-      .mockResolvedValueOnce(submissionPayload)
-      .mockResolvedValueOnce(animalPayload)
-    service.post.mockResolvedValue({ payload: {} })
-    service.delete.mockResolvedValue({ payload: {} })
-    const client = createSubmissionClient(options)
-
-    // Act
-    await client.startSubmission({ cph: '12/345/6789' })
-    await client.getSubmission(submissionKey)
-    await client.getAnimal(animalKey)
-    await client.submit(submissionKey)
-    await client.saveAnimal({
-      ...animalKey,
-      animalId: 'UK123456301551',
-      previousAnimalId: 'UK123456301550',
-      status: 'DRAFT',
-      data: []
-    })
-    await client.removeAnimal(animalKey)
-
-    // Assert
-    expect(service.get.mock.calls).toEqual([
-      ['submission/12/345/6789/start'],
-      ['submission/12/345/6789/7ZK-M3Q-A9D'],
-      ['submission/12/345/6789/7ZK-M3Q-A9D/UK123456301550']
-    ])
-    expect(service.post.mock.calls).toEqual([
-      ['submission/12/345/6789/7ZK-M3Q-A9D', {}],
-      [
-        'submission/12/345/6789/7ZK-M3Q-A9D/UK123456301551',
-        { payload: { status: 'DRAFT', data: [] } }
-      ]
-    ])
-    expect(service.delete.mock.calls).toEqual([
-      ['submission/12/345/6789/7ZK-M3Q-A9D/UK123456301550'],
-      ['submission/12/345/6789/7ZK-M3Q-A9D/UK123456301550']
-    ])
-  })
-
-  test('the plain verbs do not send the user token', async () => {
-    // Arrange
-    mocks.get.mockReturnValue(TOKEN)
-    const client = createSubmissionClient(options)
-
-    // Act
-    await client.get('data/ear-tags')
-    await client.post('data/ear-tags', { payload: {} })
-
-    // Assert
-    expect(service.get).toHaveBeenCalledWith('data/ear-tags')
-    expect(service.post).toHaveBeenCalledWith('data/ear-tags', {
-      payload: {}
+    expect(defaultHeaders()).toEqual({
+      'x-other': 'a',
+      'x-lis-jwt-assertion': TOKEN
     })
   })
 
-  test('it reads the user token on each call, not when the client is built', async () => {
+  test('it keeps default headers it is given as a function', () => {
     // Arrange
-    const client = createSubmissionClient(options)
-    mocks.get
-      .mockReturnValueOnce('first.jwt.token')
-      .mockReturnValueOnce('second.jwt.token')
-    service.get
-      .mockResolvedValueOnce(submissionPayload)
-      .mockResolvedValueOnce(submissionPayload)
+    mocks.get.mockReturnValue(TOKEN)
 
     // Act
-    await client.getSubmission(submissionKey)
-    await client.getSubmission(submissionKey)
+    const given = vi.fn().mockReturnValue({ 'x-other': 'b' })
+    createSubmissionClient({ ...options, defaultHeaders: given })
+    const { defaultHeaders } = mocks.createServiceClient.mock.calls[0][0]
 
     // Assert
-    expect(service.get.mock.calls).toEqual([
-      [
-        'submission/12/345/6789/7ZK-M3Q-A9D',
-        { headers: { 'x-lis-jwt-assertion': 'first.jwt.token' } }
-      ],
-      [
-        'submission/12/345/6789/7ZK-M3Q-A9D',
-        { headers: { 'x-lis-jwt-assertion': 'second.jwt.token' } }
-      ]
-    ])
+    expect(defaultHeaders('GET', 'data/ear-tags')).toEqual({
+      'x-other': 'b',
+      'x-lis-jwt-assertion': TOKEN
+    })
+    expect(given).toHaveBeenCalledWith('GET', 'data/ear-tags')
   })
 })

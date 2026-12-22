@@ -13,6 +13,7 @@ import { buildHeaders } from './headers.js'
  * @property {string} serviceName
  * @property {string} baseUrl
  * @property {string} [apiKey]
+ * @property {object | ((method: string, path: string) => object)} [defaultHeaders]
  * @property {number} timeout
  * @property {CircuitBreaker | null} breaker
  */
@@ -112,7 +113,7 @@ export async function request(service, method, path, callerOptions = {}) {
     ...callerOptions,
     baseUrl,
     timeout,
-    headers: await buildHeaders(service, callerOptions.headers)
+    headers: await buildHeaders(service, call, callerOptions.headers)
   }
   // Nothing may throw between here and the transport call, or a half-open
   // probe would never report back.

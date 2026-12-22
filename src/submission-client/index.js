@@ -168,27 +168,23 @@ async function notFoundAsBoom(call) {
 }
 
 /**
- * The arguments for a call to the BE4FE, sending the signed-in user's hub
- * token from the request context, when it holds one, so the BE4FE can tell
- * users apart. Read on each call. With no token the call is made as given.
- * @param {string} path
- * @param {object} [options] - as a service client verb takes them
- * @returns {[string] | [string, object]}
+ * @param {ServiceClientOptions['defaultHeaders']} defaultHeaders - the
+ *   headers the client was given to send on every call, if any
+ * @returns {(method: string, path: string) => object} those headers and, when the request context holds
+ *   one, the signed-in user's hub token, so the BE4FE can tell users apart.
+ *   Read on each call.
  */
-function withUserToken(path, options) {
-  const token = requestContext.get(USER_TOKEN)
+function withUserToken(defaultHeaders = {}) {
+  return (method, path) => {
+    const token = requestContext.get(USER_TOKEN)
 
-  if (!token) {
-    return options === undefined ? [path] : [path, options]
-  }
-
-  return [
-    path,
-    {
-      ...options,
-      headers: { ...options?.headers, [JWT_ASSERTION_HEADER]: token }
+    return {
+      ...(typeof defaultHeaders === 'function'
+        ? defaultHeaders(method, path)
+        : defaultHeaders),
+      ...(token && { [JWT_ASSERTION_HEADER]: token })
     }
-  ]
+  }
 }
 
 /**
@@ -224,18 +220,21 @@ function toSubmission(payload) {
  * The functions do not depend on `this`, so they can be passed around
  * freely.
  *
- * Each submission function sends the signed-in user's hub token from the
- * request context in x-lis-jwt-assertion; the plain verbs do not.
+ * Every call, the plain verbs included, sends the signed-in user's hub token
+ * from the request context in x-lis-jwt-assertion.
  * @param {ServiceClientOptions} options - as createServiceClient takes them
  * @returns {SubmissionClient}
  */
 export function createSubmissionClient(options) {
-  const service = createServiceClient(options)
+  const service = createServiceClient({
+    ...options,
+    defaultHeaders: withUserToken(options.defaultHeaders)
+  })
 
   /** @type {SubmissionClient['removeAnimal']} */
   async function removeAnimal(key) {
     try {
-      await notFoundAsBoom(service.delete(...withUserToken(animalPath(key))))
+      await notFoundAsBoom(service.delete(animalPath(key)))
     } catch (error) {
       if (!Boom.isBoom(error, NOT_FOUND)) {
         throw error
@@ -248,30 +247,24 @@ export function createSubmissionClient(options) {
 
     async startSubmission({ cph }) {
       const { payload } = await notFoundAsBoom(
-        service.get(...withUserToken(`${holdingPath(cph)}/${START}`))
+        service.get(`${holdingPath(cph)}/${START}`)
       )
 
       return toSubmission(payload)
     },
 
     async getSubmission(key) {
-      const { payload } = await notFoundAsBoom(
-        service.get(...withUserToken(submissionPath(key)))
-      )
+      const { payload } = await notFoundAsBoom(service.get(submissionPath(key)))
 
       return toSubmission(payload)
     },
 
     async submit(key) {
-      await notFoundAsBoom(
-        service.post(...withUserToken(submissionPath(key), {}))
-      )
+      await notFoundAsBoom(service.post(submissionPath(key), {}))
     },
 
     async getAnimal(key) {
-      const { payload } = await notFoundAsBoom(
-        service.get(...withUserToken(animalPath(key)))
-      )
+      const { payload } = await notFoundAsBoom(service.get(animalPath(key)))
 
       return {
         animalId: payload['animal-id'],
@@ -289,11 +282,9 @@ export function createSubmissionClient(options) {
       data
     }) {
       await notFoundAsBoom(
-        service.post(
-          ...withUserToken(animalPath({ cph, submissionId, animalId }), {
-            payload: { status, data }
-          })
-        )
+        service.post(animalPath({ cph, submissionId, animalId }), {
+          payload: { status, data }
+        })
       )
 
       // One after the other: the BE4FE turns away a second write to a

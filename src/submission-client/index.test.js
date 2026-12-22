@@ -409,7 +409,10 @@ describe('createSubmissionClient()', () => {
     const client = createSubmissionClient(options)
 
     // Assert
-    expect(mocks.createServiceClient).toHaveBeenCalledWith(options)
+    expect(mocks.createServiceClient).toHaveBeenCalledWith({
+      ...options,
+      defaultHeaders: expect.any(Function)
+    })
     expect(client).toEqual(expect.objectContaining(service))
     expect(Object.isFrozen(client)).toBe(true)
   })
