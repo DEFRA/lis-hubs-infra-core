@@ -12,6 +12,10 @@ const DEFAULT_TIMEOUT_MS = 3000
  * @property {string} serviceName - the target service
  * @property {number} [port] - its port when running locally
  * @property {string} [apiKey] - sent as x-api-key
+ * @property {object | ((method: string, path: string) => object)} [defaultHeaders]
+ *   headers sent on every call; a function is called on each call with the
+ *   call's method and path, for headers that depend on the call or on the
+ *   request being served. A call's own headers take precedence
  * @property {number} [timeout] - the total milliseconds allowed for the
  *   response headers and body, default 3000
  * @property {{ failureThreshold?: number, resetTimeout?: number } | false} [circuitBreaker]
@@ -54,6 +58,7 @@ export function createServiceClient({
   serviceName,
   port,
   apiKey,
+  defaultHeaders,
   timeout = DEFAULT_TIMEOUT_MS,
   circuitBreaker = {}
 }) {
@@ -62,6 +67,7 @@ export function createServiceClient({
     serviceName,
     baseUrl: getServiceBaseUrl(environment, serviceName, port).origin,
     apiKey,
+    defaultHeaders,
     timeout,
     breaker:
       circuitBreaker === false

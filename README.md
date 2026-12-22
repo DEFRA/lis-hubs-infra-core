@@ -81,6 +81,10 @@ Use `createServiceClient` to call another LIS service (for example a spoke's be4
 - adds an `Authorization: Bearer` service token from AWS STS (`GetWebIdentityToken`), with the
   target service's name as the audience
 - sends `x-api-key` if you give it an `apiKey`
+- sends `defaultHeaders` on every call if you give it any: an object, or a function
+  `(method, path) => headers` that is called on each call (for headers that depend on the call or on
+  the request being served). A
+  call's own `headers` take precedence; `authorization` and `x-api-key` cannot be set this way
 - times out after 3 seconds by default (`timeout`, in milliseconds, is the total budget for the
   response headers and body; a timeout is thrown as a 504)
 - holds a [circuit breaker](#circuit-breaker) for the service (`circuitBreaker` sets its
@@ -164,7 +168,8 @@ thrown as not found without calling the be4fe, since such a path would resolve t
 endpoint.
 
 Every call the client makes, the plain verbs included, sends the user's hub token from the request
-context in `x-lis-jwt-assertion`, so the be4fe can tell users apart.
+context in `x-lis-jwt-assertion`, so the be4fe can tell users apart. It does so through the service
+client's `defaultHeaders`; any you pass are kept.
 
 ### Hub proxy
 

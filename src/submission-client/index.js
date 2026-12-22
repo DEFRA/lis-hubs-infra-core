@@ -4,7 +4,7 @@ import * as requestContext from '../request-context.js'
 import { createServiceClient } from '../service-client/index.js'
 import { JWT_ASSERTION_HEADER } from '../spoke.js'
 
-/** @import { ServiceCall, ServiceClient, ServiceClientOptions } from '../service-client/index.js' */
+/** @import { ServiceCall, ServiceClientOptions } from '../service-client/index.js' */
 
 const NOT_FOUND = 404
 
@@ -168,42 +168,23 @@ async function notFoundAsBoom(call) {
 }
 
 /**
- * The arguments for a call to the BE4FE, sending the signed-in user's hub
- * token from the request context, when it holds one, so the BE4FE can tell
- * users apart. Read on each call. With no token the call is made as given.
- * @param {string} path
- * @param {object} [options] - as a service client verb takes them
- * @returns {[string] | [string, object]}
+ * @param {ServiceClientOptions['defaultHeaders']} defaultHeaders - the
+ *   headers the client was given to send on every call, if any
+ * @returns {(method: string, path: string) => object} those headers and, when the request context holds
+ *   one, the signed-in user's hub token, so the BE4FE can tell users apart.
+ *   Read on each call.
  */
-function withUserToken(path, options) {
-  const token = requestContext.get(USER_TOKEN)
+function withUserToken(defaultHeaders = {}) {
+  return (method, path) => {
+    const token = requestContext.get(USER_TOKEN)
 
-  if (!token) {
-    return options === undefined ? [path] : [path, options]
-  }
-
-  return [
-    path,
-    {
-      ...options,
-      headers: { ...options?.headers, [JWT_ASSERTION_HEADER]: token }
+    return {
+      ...(typeof defaultHeaders === 'function'
+        ? defaultHeaders(method, path)
+        : defaultHeaders),
+      ...(token && { [JWT_ASSERTION_HEADER]: token })
     }
-  ]
-}
-
-/**
- * @param {ServiceClient} client
- * @returns {ServiceClient} the client, sending the user token on every call
- */
-function sendingUserToken(client) {
-  return Object.freeze(
-    Object.fromEntries(
-      Object.entries(client).map(([verb, call]) => [
-        verb,
-        (path, options) => call(...withUserToken(path, options))
-      ])
-    )
-  )
+  }
 }
 
 /**
@@ -245,7 +226,10 @@ function toSubmission(payload) {
  * @returns {SubmissionClient}
  */
 export function createSubmissionClient(options) {
-  const service = sendingUserToken(createServiceClient(options))
+  const service = createServiceClient({
+    ...options,
+    defaultHeaders: withUserToken(options.defaultHeaders)
+  })
 
   /** @type {SubmissionClient['removeAnimal']} */
   async function removeAnimal(key) {
