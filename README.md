@@ -163,9 +163,8 @@ CPH that is not three parts, or an id that is empty, `.`, `..` or (for a submiss
 thrown as not found without calling the be4fe, since such a path would resolve to another
 endpoint.
 
-Each submission function sends the user's hub token from the request context in
-`x-lis-jwt-assertion`, so the be4fe can tell users apart. The plain verbs do not send it; pass it
-yourself in `headers` for a be4fe endpoint that needs it.
+Every call the client makes, the plain verbs included, sends the user's hub token from the request
+context in `x-lis-jwt-assertion`, so the be4fe can tell users apart.
 
 ### Hub proxy
 

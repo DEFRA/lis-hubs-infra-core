@@ -208,9 +208,35 @@ describe('createSubmissionClient() and the user token', () => {
     ])
   })
 
-  test('the plain verbs do not send the user token', async () => {
+  test('the plain verbs send the user token', async () => {
     // Arrange
     mocks.get.mockReturnValue(TOKEN)
+    const client = createSubmissionClient(options)
+
+    // Act
+    await client.get('data/ear-tags')
+    await client.post('data/ear-tags', { payload: {} })
+    await client.put('data/ear-tags', { headers: { 'x-other': 'kept' } })
+    await client.patch('data/ear-tags')
+    await client.delete('data/ear-tags')
+
+    // Assert
+    const headers = { 'x-lis-jwt-assertion': TOKEN }
+    expect(service.get).toHaveBeenCalledWith('data/ear-tags', { headers })
+    expect(service.post).toHaveBeenCalledWith('data/ear-tags', {
+      payload: {},
+      headers
+    })
+    expect(service.put).toHaveBeenCalledWith('data/ear-tags', {
+      headers: { 'x-other': 'kept', ...headers }
+    })
+    expect(service.patch).toHaveBeenCalledWith('data/ear-tags', { headers })
+    expect(service.delete).toHaveBeenCalledWith('data/ear-tags', { headers })
+  })
+
+  test('the plain verbs send no user token header when the request has none', async () => {
+    // Arrange
+    mocks.get.mockReturnValue(undefined)
     const client = createSubmissionClient(options)
 
     // Act
