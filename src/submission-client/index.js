@@ -3,6 +3,7 @@ import Boom from '@hapi/boom'
 import * as requestContext from '../request-context.js'
 import { createServiceClient } from '../service-client/index.js'
 import { JWT_ASSERTION_HEADER } from '../spoke.js'
+import { createSubmissionPaths } from './paths.js'
 
 /** @import { ServiceCall, ServiceClientOptions } from '../service-client/index.js' */
 
@@ -84,69 +85,8 @@ export const SUBMITTED_STATUS = 'SUBMITTED'
  *   animal out of the submission; one already gone is left gone
  */
 
-const CPH_PARTS = 3
-// A segment a URL would resolve away, leaving the path of something else
-const RELATIVE_SEGMENTS = new Set(['.', '..'])
-// The segment after a holding that starts its submission
-const START = 'start'
 // The request-context key the signed-in user's hub token is kept under
 const USER_TOKEN = 'user_token'
-
-/**
- * @param {unknown} value - one part of a path
- * @returns {string} the part, encoded for a path
- * @throws {Boom.Boom} not found, for a part no path can hold: one that is
- *   not text, is empty, or would resolve to another path
- */
-function segment(value) {
-  if (
-    typeof value !== 'string' ||
-    value === '' ||
-    RELATIVE_SEGMENTS.has(value)
-  ) {
-    throw Boom.notFound()
-  }
-
-  return encodeURIComponent(value)
-}
-
-/**
- * @param {string} cph - as 12/345/6789
- * @returns {string} the path of the holding's submissions, each part of the
- *   CPH encoded
- * @throws {Boom.Boom} not found, for a CPH that is not three parts
- */
-function holdingPath(cph) {
-  const parts = typeof cph === 'string' ? cph.split('/') : []
-
-  if (parts.length !== CPH_PARTS) {
-    throw Boom.notFound()
-  }
-
-  return `submission/${parts.map(segment).join('/')}`
-}
-
-/**
- * @param {SubmissionKey} key
- * @returns {string} the path of the submission, under its holding
- * @throws {Boom.Boom} not found, for an id that is the start endpoint's own
- *   segment
- */
-function submissionPath({ cph, submissionId }) {
-  if (submissionId === START) {
-    throw Boom.notFound()
-  }
-
-  return `${holdingPath(cph)}/${segment(submissionId)}`
-}
-
-/**
- * @param {AnimalKey} key
- * @returns {string} the path of the animal in its submission
- */
-function animalPath({ cph, submissionId, animalId }) {
-  return `${submissionPath({ cph, submissionId })}/${segment(animalId)}`
-}
 
 /**
  * Something the BE4FE does not hold is something that does not exist.
@@ -168,23 +108,14 @@ async function notFoundAsBoom(call) {
 }
 
 /**
- * @param {ServiceClientOptions['defaultHeaders']} defaultHeaders - the
- *   headers the client was given to send on every call, if any
- * @returns {(method: string, path: string) => object} those headers and, when the request context holds
- *   one, the signed-in user's hub token, so the BE4FE can tell users apart.
- *   Read on each call.
+ * @returns {object} the signed-in user's hub token as a header, when the
+ *   request context holds one, so the BE4FE can tell users apart. Read on
+ *   each call.
  */
-function withUserToken(defaultHeaders = {}) {
-  return (method, path) => {
-    const token = requestContext.get(USER_TOKEN)
+function userTokenHeader() {
+  const token = requestContext.get(USER_TOKEN)
 
-    return {
-      ...(typeof defaultHeaders === 'function'
-        ? defaultHeaders(method, path)
-        : defaultHeaders),
-      ...(token && { [JWT_ASSERTION_HEADER]: token })
-    }
-  }
+  return token ? { [JWT_ASSERTION_HEADER]: token } : {}
 }
 
 /**
@@ -204,14 +135,24 @@ function toSubmission(payload) {
 }
 
 /**
+ * @typedef {Omit<ServiceClientOptions, 'defaultHeaders'> & { pathPrefix?: string }} SubmissionClientOptions
+ *   The client sends its own default headers, so it takes none.
+ *   pathPrefix: one path segment put before submission/ in the path of every
+ *   submission function, for a BE4FE that serves more than one set of
+ *   submission endpoints (off gives off/submission/...). The plain verbs are
+ *   not prefixed.
+ */
+
+/**
  * The submission endpoints every BE4FE built on the shared submissions SDK
  * serves: a holding's unsent submission and the animals in it. The BE4FE
  * stores whatever it is given, so validate before a save. A submission or
  * animal the BE4FE does not hold under the holding is thrown as a Boom not
  * found; the BE4FE answers the two alike.
  *
- * It is a service client for the BE4FE, taking the same options, so the
- * BE4FE's other endpoints are called through the same client:
+ * It is a service client for the BE4FE, taking the same options but for
+ * defaultHeaders, so the BE4FE's other endpoints are called through the
+ * same client:
  *
  *   const be4fe = createSubmissionClient({ environment, serviceName })
  *   const { submissionId } = await be4fe.startSubmission({ cph })
@@ -222,19 +163,21 @@ function toSubmission(payload) {
  *
  * Every call, the plain verbs included, sends the signed-in user's hub token
  * from the request context in x-lis-jwt-assertion.
- * @param {ServiceClientOptions} options - as createServiceClient takes them
+ * @param {SubmissionClientOptions} options - as createServiceClient takes
+ *   them, and the path prefix if any
  * @returns {SubmissionClient}
  */
-export function createSubmissionClient(options) {
+export function createSubmissionClient({ pathPrefix, ...options }) {
+  const paths = createSubmissionPaths(pathPrefix)
   const service = createServiceClient({
     ...options,
-    defaultHeaders: withUserToken(options.defaultHeaders)
+    defaultHeaders: userTokenHeader
   })
 
   /** @type {SubmissionClient['removeAnimal']} */
   async function removeAnimal(key) {
     try {
-      await notFoundAsBoom(service.delete(animalPath(key)))
+      await notFoundAsBoom(service.delete(paths.animal(key)))
     } catch (error) {
       if (!Boom.isBoom(error, NOT_FOUND)) {
         throw error
@@ -246,25 +189,25 @@ export function createSubmissionClient(options) {
     ...service,
 
     async startSubmission({ cph }) {
-      const { payload } = await notFoundAsBoom(
-        service.get(`${holdingPath(cph)}/${START}`)
-      )
+      const { payload } = await notFoundAsBoom(service.get(paths.start(cph)))
 
       return toSubmission(payload)
     },
 
     async getSubmission(key) {
-      const { payload } = await notFoundAsBoom(service.get(submissionPath(key)))
+      const { payload } = await notFoundAsBoom(
+        service.get(paths.submission(key))
+      )
 
       return toSubmission(payload)
     },
 
     async submit(key) {
-      await notFoundAsBoom(service.post(submissionPath(key), {}))
+      await notFoundAsBoom(service.post(paths.submission(key), {}))
     },
 
     async getAnimal(key) {
-      const { payload } = await notFoundAsBoom(service.get(animalPath(key)))
+      const { payload } = await notFoundAsBoom(service.get(paths.animal(key)))
 
       return {
         animalId: payload['animal-id'],
@@ -282,7 +225,7 @@ export function createSubmissionClient(options) {
       data
     }) {
       await notFoundAsBoom(
-        service.post(animalPath({ cph, submissionId, animalId }), {
+        service.post(paths.animal({ cph, submissionId, animalId }), {
           payload: { status, data }
         })
       )

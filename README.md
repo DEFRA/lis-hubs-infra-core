@@ -124,8 +124,9 @@ Locally, lis-dev's `lis-fake-sts` service stands in for AWS STS. See
 A be4fe built on the shared submissions SDK (`Defra.Livestock.Sdk.Submissions`) serves the same
 `submission/...` endpoints: a holding's unsent submission and the animals in it. Use
 `createSubmissionClient` in place of `createServiceClient` for such a be4fe. It takes the same
-options and returns the same `get`, `post`, `put`, `patch` and `delete`, for the be4fe's other
-endpoints, with the submission endpoints as functions:
+options, except `defaultHeaders`, plus an optional `pathPrefix`, and returns the same `get`, `post`,
+`put`, `patch` and `delete`, for the be4fe's other endpoints, with the submission endpoints as
+functions:
 
 ```js
 import {
@@ -167,9 +168,27 @@ CPH that is not three parts, or an id that is empty, `.`, `..` or (for a submiss
 thrown as not found without calling the be4fe, since such a path would resolve to another
 endpoint.
 
+A be4fe that serves more than one set of submission endpoints puts each under a prefix. Pass
+`pathPrefix` to reach one of them, and make one client per set:
+
+```js
+const offMovements = createSubmissionClient({
+  environment,
+  serviceName,
+  apiKey,
+  pathPrefix: 'off'
+})
+await offMovements.startSubmission({ cph }) // GET off/submission/{cph}/start
+```
+
+`pathPrefix` is one path segment of lower-case letters, digits and hyphens; anything else throws a
+`TypeError` when the client is made. It applies to the submission functions only: `get`, `post`,
+`put`, `patch` and `delete` call the path they are given. Leave it out for a be4fe with one set of
+endpoints.
+
 Every call the client makes, the plain verbs included, sends the user's hub token from the request
 context in `x-lis-jwt-assertion`, so the be4fe can tell users apart. It does so through the service
-client's `defaultHeaders`; any you pass are kept.
+client's `defaultHeaders`, so it does not take that option itself.
 
 ### Hub proxy
 
