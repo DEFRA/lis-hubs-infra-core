@@ -140,14 +140,19 @@ const be4fe = createSubmissionClient({
   apiKey
 })
 
-const { submissionId, status, animals } = await be4fe.startSubmission({ cph })
+const { submissionId, status, animals } = await be4fe.replaceDraft({ cph })
 const sent = status === SUBMITTED_STATUS
 ```
 
 The submission functions are:
 
+- `getDraft({ cph })`: the user's open draft on the holding, with its `createdDate`, or `null`
+  when there is none; never creates one
+- `replaceDraft({ cph })`: deletes every draft the user has on the holding and gives a new empty
+  one
 - `startSubmission({ cph })`: starts the holding's submission, or continues the one it has not
-  sent
+  sent. Deprecated: use `getDraft` and `replaceDraft`; removed when the be4fes stop serving
+  `start`
 - `getSubmission({ cph, submissionId })`: its `status`, `createdDate` and `animals` (each an
   `animalId` and `status`), in the order they were last saved
 - `submit({ cph, submissionId })`: sends it; a sent submission has the status `SUBMITTED_STATUS`
@@ -164,9 +169,9 @@ The be4fe stores whatever it is given, so validate before a save, and translate 
 page's answers and `data` in the spoke. A submission or animal the be4fe does not hold under
 the holding is thrown as a [Boom](https://hapi.dev/module/boom/) not found, with the service
 client's error as its `cause`; any other failure is thrown as the service client throws it. A
-CPH that is not three parts, or an id that is empty, `.`, `..` or (for a submission) `start`, is
-thrown as not found without calling the be4fe, since such a path would resolve to another
-endpoint.
+CPH that is not three parts, or an id that is empty, `.`, `..` or (for a submission) `start` or
+`draft`, is thrown as not found without calling the be4fe, since such a path would resolve to
+another endpoint.
 
 A be4fe that serves more than one set of submission endpoints puts each under a prefix. Pass
 `pathPrefix` to reach one of them, and make one client per set:
@@ -178,7 +183,7 @@ const offMovements = createSubmissionClient({
   apiKey,
   pathPrefix: 'off'
 })
-await offMovements.startSubmission({ cph }) // GET off/submission/{cph}/start
+await offMovements.replaceDraft({ cph }) // POST off/submission/{cph}/draft
 ```
 
 `pathPrefix` is one path segment of lower-case letters, digits and hyphens; anything else throws a

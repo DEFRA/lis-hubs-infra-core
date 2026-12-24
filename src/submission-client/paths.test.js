@@ -65,6 +65,83 @@ describe('createSubmissionPaths()', () => {
     )
   })
 
+  test("draft() gives the path of the holding's draft", () => {
+    // Arrange
+    const paths = createSubmissionPaths()
+
+    // Act
+    const result = paths.draft('22/001/0001')
+
+    // Assert
+    expect(result).toBe('submission/22/001/0001/draft')
+  })
+
+  test('draft() puts the path prefix first', () => {
+    // Arrange
+    const paths = createSubmissionPaths('off')
+
+    // Act
+    const result = paths.draft('22/001/0001')
+
+    // Assert
+    expect(result).toBe('off/submission/22/001/0001/draft')
+  })
+
+  test('draft() throws not found for a CPH that is not three parts', () => {
+    // Arrange
+    const paths = createSubmissionPaths()
+
+    // Act
+    let error
+    try {
+      paths.draft('22/001')
+    } catch (thrown) {
+      error = thrown
+    }
+
+    // Assert
+    expect(error.isBoom).toBe(true)
+    expect(error.output.statusCode).toBe(404)
+  })
+
+  test('submission() throws not found for the id draft', () => {
+    // Arrange
+    const paths = createSubmissionPaths()
+
+    // Act
+    let error
+    try {
+      paths.submission({ cph: '22/001/0001', submissionId: 'draft' })
+    } catch (thrown) {
+      error = thrown
+    }
+
+    // Assert
+    expect(error.isBoom).toBe(true)
+    expect(error.output.statusCode).toBe(404)
+  })
+
+  test('animal() throws not found for the submission id draft', () => {
+    // Arrange
+    const paths = createSubmissionPaths()
+
+    // Act
+    let error
+    try {
+      paths.animal({
+        cph: '22/001/0001',
+        submissionId: 'draft',
+        animalId: 'UK123456301550'
+      })
+    } catch (thrown) {
+      error = thrown
+    }
+
+    // Assert
+    expect(error.isBoom).toBe(true)
+    expect(error.output.statusCode).toBe(404)
+  })
+
   test('each part of a path is encoded', () => {
     // Arrange
     const paths = createSubmissionPaths()
