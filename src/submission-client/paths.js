@@ -7,6 +7,8 @@ import Boom from '@hapi/boom'
  *   endpoints, under the path prefix if there is one
  * @property {(cph: string) => string} start - the path that starts the
  *   holding's submission
+ * @property {(cph: string) => string} draft - the path of the user's open
+ *   draft on the holding
  * @property {(key: SubmissionKey) => string} submission - the path of the
  *   submission, under its holding
  * @property {(key: AnimalKey) => string} animal - the path of the animal in
@@ -18,6 +20,11 @@ const CPH_PARTS = 3
 const RELATIVE_SEGMENTS = new Set(['.', '..'])
 // The segment after a holding that starts its submission
 const START = 'start'
+// The segment after a holding that is the user's open draft on it
+const DRAFT = 'draft'
+// The BE4FE routes these ahead of a submission id, so an id that is one of
+// them would reach the other endpoint
+const RESERVED_SEGMENTS = new Set([START, DRAFT])
 // One path segment, as a path prefix must be
 const PATH_PREFIX = /^[a-z0-9-]+$/
 
@@ -78,11 +85,11 @@ function holdingPath(cph) {
 /**
  * @param {SubmissionKey} key
  * @returns {string} the path of the submission, under its holding
- * @throws {Boom.Boom} not found, for an id that is the start endpoint's own
- *   segment
+ * @throws {Boom.Boom} not found, for an id that is the start or draft
+ *   endpoint's own segment
  */
 function submissionPath({ cph, submissionId }) {
-  if (submissionId === START) {
+  if (RESERVED_SEGMENTS.has(submissionId)) {
     throw Boom.notFound()
   }
 
@@ -111,6 +118,7 @@ export function createSubmissionPaths(pathPrefix) {
 
   return Object.freeze({
     start: (cph) => `${root}${holdingPath(cph)}/${START}`,
+    draft: (cph) => `${root}${holdingPath(cph)}/${DRAFT}`,
     submission: (key) => `${root}${submissionPath(key)}`,
     animal: (key) => `${root}${animalPath(key)}`
   })

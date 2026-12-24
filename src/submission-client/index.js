@@ -73,7 +73,15 @@ export const SUBMITTED_STATUS = 'SUBMITTED'
  * @property {ServiceCall} patch
  * @property {ServiceCall} delete
  * @property {(holding: { cph: string }) => Promise<Submission>} startSubmission
- *   starts the holding's submission, or continues the one it has not sent
+ *   starts the holding's submission, or continues the one it has not sent.
+ *   Deprecated: use getDraft and replaceDraft; removed when the BE4FEs stop
+ *   serving start
+ * @property {(holding: { cph: string }) => Promise<Submission | null>} getDraft
+ *   the user's open draft on the holding, with its createdDate, or null when
+ *   there is none; never creates one
+ * @property {(holding: { cph: string }) => Promise<Submission>} replaceDraft
+ *   deletes every draft the user has on the holding and answers a new empty
+ *   one
  * @property {(key: SubmissionKey) => Promise<Submission>} getSubmission
  * @property {(key: SubmissionKey) => Promise<void>} submit - sends the
  *   submission; the BE4FE keeps it unsent if it cannot
@@ -155,7 +163,7 @@ function toSubmission(payload) {
  * same client:
  *
  *   const be4fe = createSubmissionClient({ environment, serviceName })
- *   const { submissionId } = await be4fe.startSubmission({ cph })
+ *   const { submissionId } = await be4fe.replaceDraft({ cph })
  *   const { payload } = await be4fe.get(`data/${cph}/ear-tags/unallocated`)
  *
  * The functions do not depend on `this`, so they can be passed around
@@ -190,6 +198,28 @@ export function createSubmissionClient({ pathPrefix, ...options }) {
 
     async startSubmission({ cph }) {
       const { payload } = await notFoundAsBoom(service.get(paths.start(cph)))
+
+      return toSubmission(payload)
+    },
+
+    async getDraft({ cph }) {
+      const path = paths.draft(cph)
+
+      try {
+        const { payload } = await service.get(path)
+
+        return toSubmission(payload)
+      } catch (error) {
+        if (error.statusCode === NOT_FOUND) {
+          return null
+        }
+
+        throw error
+      }
+    },
+
+    async replaceDraft({ cph }) {
+      const { payload } = await service.post(paths.draft(cph), {})
 
       return toSubmission(payload)
     },
